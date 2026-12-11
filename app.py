@@ -5,7 +5,7 @@ import pandas as pd
 import streamlit as st
 
 # ---------------------------------------------------------
-# 1. Page Configuration
+# 1. Page Configuration & Compact Dashboard CSS
 # ---------------------------------------------------------
 st.set_page_config(
     page_title="EcoGov Analytics | Malaysian SME Performance Predictor",
@@ -13,11 +13,28 @@ st.set_page_config(
     layout="wide",
 )
 
-# Compact top padding for clean laptop presentation view
 st.markdown(
     """
     <style>
-    .block-container { padding-top: 1.5rem; padding-bottom: 1rem; }
+    .block-container { padding-top: 1.0rem; padding-bottom: 0.5rem; }
+    h1 { font-size: 1.75rem !important; margin-bottom: 0.2rem !important; }
+    h3 { font-size: 1.15rem !important; margin-bottom: 0.4rem !important; }
+    .construct-grid {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 6px;
+        margin-top: 4px;
+        margin-bottom: 8px;
+    }
+    .c-card {
+        background-color: rgba(255, 255, 255, 0.05);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 6px;
+        padding: 6px 4px;
+        text-align: center;
+    }
+    .c-code { font-size: 0.72rem; opacity: 0.8; font-weight: 600; }
+    .c-val  { font-size: 0.95rem; font-weight: 700; margin-top: 2px; }
     </style>
     """,
     unsafe_allow_html=True,
@@ -84,11 +101,11 @@ TABS_CONFIG = [
 ]
 
 TOP_DRIVERS = {
-    "MTG": ("Managerial Ties with Government (MTG)", "Governance"),
-    "MTM": ("Managerial Ties with Business Managers (MTM)", "Governance"),
-    "EPRO": ("Proactiveness (EPRO)", "Governance"),
-    "OIDI": ("Product Innovation (OIDI)", "Governance"),
-    "HSE": ("HR Selection & Hiring (HSE)", "Social"),
+    "MTG": ("Ties w/ Government (MTG)", "Gov"),
+    "MTM": ("Ties w/ Managers (MTM)", "Gov"),
+    "EPRO": ("Proactiveness (EPRO)", "Gov"),
+    "OIDI": ("Product Innovation (OIDI)", "Gov"),
+    "HSE": ("HR Selection (HSE)", "Soc"),
 }
 
 LIKERT_LABELS = {
@@ -114,10 +131,6 @@ def set_all_answers(val: int):
 # 4. Compact Header & Sidebar
 # ---------------------------------------------------------
 st.title("📊 EcoGov Analytics: Malaysian SME Performance Predictor")
-st.caption(
-    "Answer the 57 ESG-aligned organizational questions (1–5 Likert scale) on the left "
-    "to see live **High vs. Low/Moderate OP** predictions and ESG insights on the right."
-)
 
 with st.sidebar:
     st.header("About the Model")
@@ -128,7 +141,6 @@ with st.sidebar:
         "**Precision:** 91.7% | **F1-Score:** 0.800"
     )
     st.subheader("Quick Demo Presets")
-    st.caption("Auto-fill all 57 questions for live presentation:")
     if st.button("🔴 Weak SME (All 2 - Low)", use_container_width=True):
         set_all_answers(2)
     if st.button("🟡 Neutral SME (All 3 - Moderate)", use_container_width=True):
@@ -143,20 +155,19 @@ with st.sidebar:
     )
 
 # ---------------------------------------------------------
-# 5. Side-by-Side Laptop Dashboard (Left: Survey | Right: Live Results)
+# 5. One-Screen Side-by-Side Dashboard
 # ---------------------------------------------------------
-left_panel, right_panel = st.columns([1.55, 1.0], gap="large")
+left_panel, right_panel = st.columns([1.25, 1.35], gap="medium")
 
 construct_means = {}
 
 with left_panel:
-    st.subheader("1. SME Assessment (57 Questions)")
+    st.markdown("### 1. SME Assessment (57 Questions)")
     tabs = st.tabs([t[0] for t in TABS_CONFIG])
 
     for tab, (_, constructs) in zip(tabs, TABS_CONFIG):
         with tab:
-            # Scrollable container keeps the laptop screen compact
-            with st.container(height=520, border=True):
+            with st.container(height=490, border=True):
                 for idx_c, (code, title, item_codes) in enumerate(constructs):
                     with st.expander(f"{title} ({len(item_codes)} items)", expanded=(idx_c == 0)):
                         for item_code in item_codes:
@@ -172,69 +183,78 @@ with left_panel:
                         np.mean([st.session_state[c] for c in item_codes])
                     )
 
-# Build input DataFrame in exact training feature order
+# Predict using exact training feature order
 input_df = pd.DataFrame(
     [[construct_means[feat] for feat in FEATURE_ORDER]],
     columns=FEATURE_ORDER,
 )
-
 pred_class = int(model.predict(input_df)[0])
 prob_high = float(model.predict_proba(input_df)[0, 1])
 
 with right_panel:
-    st.subheader("2. Live Prediction & ESG Insights")
+    st.markdown("### 2. Live Prediction & ESG Dashboard")
 
-    with st.container(border=True):
-        if pred_class == 1:
-            st.success("### Predicted: **High OP (1)**")
-        else:
-            st.warning("### Predicted: **Low / Moderate OP (0)**")
+    # Top row: Prediction card + 4-Domain Bar Chart side by side
+    r_top1, r_top2 = st.columns([1.0, 1.15], gap="small")
 
-        st.metric(
-            label="Probability of High Performance",
-            value=f"{prob_high * 100:.1f}%",
-            delta="Above 50% threshold" if prob_high >= 0.5 else "Below 50% threshold",
-        )
-        st.progress(min(max(prob_high, 0.0), 1.0))
+    with r_top1:
+        with st.container(border=True):
+            if pred_class == 1:
+                st.success("**Predicted: High OP (1)**")
+            else:
+                st.warning("**Predicted: Low/Mod OP (0)**")
 
-    # Compact Domain Average Chart (4 ESG Domains)
-    domain_avgs = pd.DataFrame(
-        {
-            "Domain": ["HRM (S)", "EO (G)", "OI (G)", "MT (G)"],
-            "Mean Score": [
-                np.mean([construct_means[c] for c in ["HJD", "HSE", "HTR", "HPA", "HCO", "HCIS"]]),
-                np.mean([construct_means[c] for c in ["EINN", "EPRO", "ERT"]]),
-                np.mean([construct_means[c] for c in ["OIMI", "OIDI", "OICI"]]),
-                np.mean([construct_means[c] for c in ["MTM", "MTG"]]),
-            ],
-        }
-    ).set_index("Domain")
+            st.metric(
+                label="High-OP Probability",
+                value=f"{prob_high * 100:.1f}%",
+                delta="≥ 50% cutoff" if prob_high >= 0.5 else "< 50% cutoff",
+            )
+            st.progress(min(max(prob_high, 0.0), 1.0))
 
-    st.markdown("**Domain Profile (1–5 Scale):**")
-    st.bar_chart(domain_avgs, height=170)
-
-    st.markdown("**Priority Improvement Areas (Top XGBoost Drivers):**")
-    low_drivers = [
-        (code, TOP_DRIVERS[code][0], TOP_DRIVERS[code][1], construct_means[code])
-        for code in TOP_DRIVERS
-        if construct_means[code] < 3.5
-    ]
-    if low_drivers:
-        low_drivers.sort(key=lambda x: x[3])
-        for _, name, pillar, score in low_drivers[:3]:
-            st.markdown(f"- **{name}** (*{pillar}*): **{score:.2f}/5.00**")
-    else:
-        st.markdown("All top 5 drivers (**MTG, MTM, EPRO, OIDI, HSE**) are strong (≥ 3.50).")
-
-    with st.expander("View 14 Auto-Calculated Construct Scores"):
-        st.dataframe(
-            pd.DataFrame(
+    with r_top2:
+        with st.container(border=True):
+            st.caption("**4-Domain ESG Profile (1–5 Scale)**")
+            domain_avgs = pd.DataFrame(
                 {
-                    "Construct": FEATURE_ORDER,
-                    "Mean": [round(construct_means[f], 2) for f in FEATURE_ORDER],
+                    "Domain": ["HRM(S)", "EO(G)", "OI(G)", "MT(G)"],
+                    "Score": [
+                        np.mean([construct_means[c] for c in ["HJD", "HSE", "HTR", "HPA", "HCO", "HCIS"]]),
+                        np.mean([construct_means[c] for c in ["EINN", "EPRO", "ERT"]]),
+                        np.mean([construct_means[c] for c in ["OIMI", "OIDI", "OICI"]]),
+                        np.mean([construct_means[c] for c in ["MTM", "MTG"]]),
+                    ],
                 }
-            ),
-            use_container_width=True,
-            hide_index=True,
-            height=220,
+            ).set_index("Domain")
+            st.bar_chart(domain_avgs, height=138)
+
+    # Middle row: All 14 Auto-Calculated Construct Scores in ONE compact 5-col grid (no scrolling!)
+    st.caption("**All 14 Auto-Calculated Construct Scores (Model Inputs)**")
+    cards_html = '<div class="construct-grid">'
+    for feat in FEATURE_ORDER:
+        val = construct_means[feat]
+        color = "#22C55E" if val >= 3.5 else ("#F59E0B" if val >= 2.5 else "#EF4444")
+        cards_html += (
+            f'<div class="c-card">'
+            f'<div class="c-code">{feat}</div>'
+            f'<div class="c-val" style="color:{color};">{val:.2f}</div>'
+            f'</div>'
         )
+    cards_html += "</div>"
+    st.markdown(cards_html, unsafe_allow_html=True)
+
+    # Bottom row: Compact Priority Improvement Areas
+    with st.container(border=True):
+        st.caption("**Priority Improvement Areas (Top XGBoost Drivers)**")
+        low_drivers = [
+            (code, TOP_DRIVERS[code][0], TOP_DRIVERS[code][1], construct_means[code])
+            for code in TOP_DRIVERS
+            if construct_means[code] < 3.5
+        ]
+        if low_drivers:
+            low_drivers.sort(key=lambda x: x[3])
+            items_str = " &nbsp;|&nbsp; ".join(
+                [f"**{name}** ({pillar}): `{score:.2f}`" for _, name, pillar, score in low_drivers[:3]]
+            )
+            st.markdown(items_str)
+        else:
+            st.markdown("✅ All top 5 drivers (**MTG, MTM, EPRO, OIDI, HSE**) are strong (≥ 3.50).")
