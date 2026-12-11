@@ -1,0 +1,23 @@
+{
+  "feature_order": [
+    "HJD",
+    "HSE",
+    "HTR",
+    "HPA",
+    "HCO",
+    "HCIS",
+    "EINN",
+    "EPRO",
+    "ERT",
+    "OIMI",
+    "OIDI",
+    "OICI",
+    "MTM",
+    "MTG"
+  ],
+  "input_range": "each topic score is a mean of 1-5 survey answers",
+  "classifier": "Logistic Regression",
+  "classifier_output": "1 = High OP (OP_Mean >= 3.0), 0 = Low/Moderate OP",
+  "regressor": "Ridge Regression",
+  "regressor_output": "predicted OP_Mean between 1 and 5"
+}
