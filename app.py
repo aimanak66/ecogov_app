@@ -155,7 +155,7 @@ with st.sidebar:
     )
 
 # ---------------------------------------------------------
-# 5. One-Screen Side-by-Side Dashboard
+# 5. One-Screen Aligned Side-by-Side Dashboard
 # ---------------------------------------------------------
 left_panel, right_panel = st.columns([1.25, 1.35], gap="medium")
 
@@ -167,7 +167,8 @@ with left_panel:
 
     for tab, (_, constructs) in zip(tabs, TABS_CONFIG):
         with tab:
-            with st.container(height=490, border=True):
+            # Height tuned to align cleanly with the right dashboard column
+            with st.container(height=550, border=True):
                 for idx_c, (code, title, item_codes) in enumerate(constructs):
                     with st.expander(f"{title} ({len(item_codes)} items)", expanded=(idx_c == 0)):
                         for item_code in item_codes:
@@ -194,11 +195,11 @@ prob_high = float(model.predict_proba(input_df)[0, 1])
 with right_panel:
     st.markdown("### 2. Live Prediction & ESG Dashboard")
 
-    # Top row: Prediction card + 4-Domain Bar Chart side by side
-    r_top1, r_top2 = st.columns([1.0, 1.15], gap="small")
+    # Top row: Matched height cards + taller 4-Domain Bar Chart
+    r_top1, r_top2 = st.columns([0.95, 1.20], gap="small")
 
     with r_top1:
-        with st.container(border=True):
+        with st.container(height=255, border=True):
             if pred_class == 1:
                 st.success("**Predicted: High OP (1)**")
             else:
@@ -212,7 +213,7 @@ with right_panel:
             st.progress(min(max(prob_high, 0.0), 1.0))
 
     with r_top2:
-        with st.container(border=True):
+        with st.container(height=255, border=True):
             st.caption("**4-Domain ESG Profile (1–5 Scale)**")
             domain_avgs = pd.DataFrame(
                 {
@@ -225,9 +226,9 @@ with right_panel:
                     ],
                 }
             ).set_index("Domain")
-            st.bar_chart(domain_avgs, height=138)
+            st.bar_chart(domain_avgs, height=190)
 
-    # Middle row: All 14 Auto-Calculated Construct Scores in ONE compact 5-col grid (no scrolling!)
+    # Middle row: All 14 Auto-Calculated Construct Scores (zero scrolling)
     st.caption("**All 14 Auto-Calculated Construct Scores (Model Inputs)**")
     cards_html = '<div class="construct-grid">'
     for feat in FEATURE_ORDER:
