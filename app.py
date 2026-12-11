@@ -13,6 +13,16 @@ st.set_page_config(
     layout="wide",
 )
 
+# Compact top padding for clean laptop presentation view
+st.markdown(
+    """
+    <style>
+    .block-container { padding-top: 1.5rem; padding-bottom: 1rem; }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
 # ---------------------------------------------------------
 # 2. Load Model, Metadata & 57 Survey Questions (Cached)
 # ---------------------------------------------------------
@@ -36,10 +46,9 @@ except Exception as e:
     )
     st.stop()
 
-# Group 14 constructs under 4 ESG-aligned tabs
 TABS_CONFIG = [
     (
-        "1. HRM (Social — 27 items)",
+        "1. HRM (27)",
         [
             ("HJD", "Job Design (HJD)", ["HJD1", "HJD2", "HJD3"]),
             ("HSE", "Selection & Hiring (HSE)", ["HSE1", "HSE2", "HSE3", "HSE4", "HSE5", "HSE6"]),
@@ -50,7 +59,7 @@ TABS_CONFIG = [
         ],
     ),
     (
-        "2. Entrepreneurial Orientation (Gov. — 9 items)",
+        "2. EO (9)",
         [
             ("EINN", "Innovativeness (EINN)", ["EINN1", "EINN2", "EINN3"]),
             ("EPRO", "Proactiveness (EPRO)", ["EPRO1", "EPRO2", "EPRO3"]),
@@ -58,7 +67,7 @@ TABS_CONFIG = [
         ],
     ),
     (
-        "3. Organizational Innovation (Gov. — 15 items)",
+        "3. OI (15)",
         [
             ("OIMI", "Managerial Innovation (OIMI)", ["OIMI1", "OIMI2", "OIMI3", "OIMI4", "OIMI5"]),
             ("OIDI", "Product Innovation (OIDI)", ["OIDI1", "OIDI2", "OIDI3", "OIDI4"]),
@@ -66,7 +75,7 @@ TABS_CONFIG = [
         ],
     ),
     (
-        "4. Managerial Ties (Gov. — 6 items)",
+        "4. MT (6)",
         [
             ("MTM", "Ties with Business Managers (MTM)", ["MTM1", "MTM2", "MTM3"]),
             ("MTG", "Ties with Government/Institutions (MTG)", ["MTG1", "MTG2", "MTG3"]),
@@ -91,7 +100,7 @@ LIKERT_LABELS = {
 }
 
 # ---------------------------------------------------------
-# 3. Session State & One-Click Presets (For Fast Demo)
+# 3. Session State & One-Click Presets
 # ---------------------------------------------------------
 for q_code in QUESTIONS:
     if q_code not in st.session_state:
@@ -102,13 +111,12 @@ def set_all_answers(val: int):
         st.session_state[q_code] = val
 
 # ---------------------------------------------------------
-# 4. Header & Sidebar
+# 4. Compact Header & Sidebar
 # ---------------------------------------------------------
 st.title("📊 EcoGov Analytics: Malaysian SME Performance Predictor")
-st.markdown(
-    "Answer the **57 organizational survey questions** (1–5 Likert scale) below. The system "
-    "automatically aggregates your responses into **14 ESG-aligned construct scores** and "
-    "predicts **High** vs. **Low/Moderate Organizational Performance (`OP_Class`)**."
+st.caption(
+    "Answer the 57 ESG-aligned organizational questions (1–5 Likert scale) on the left "
+    "to see live **High vs. Low/Moderate OP** predictions and ESG insights on the right."
 )
 
 with st.sidebar:
@@ -120,7 +128,7 @@ with st.sidebar:
         "**Precision:** 91.7% | **F1-Score:** 0.800"
     )
     st.subheader("Quick Demo Presets")
-    st.caption("Auto-fill all 57 questions to verify saved pipeline behavior:")
+    st.caption("Auto-fill all 57 questions for live presentation:")
     if st.button("🔴 Weak SME (All 2 - Low)", use_container_width=True):
         set_all_answers(2)
     if st.button("🟡 Neutral SME (All 3 - Moderate)", use_container_width=True):
@@ -130,37 +138,39 @@ with st.sidebar:
 
     st.divider()
     st.caption(
-        "Source Instrument: Zakaria (2017); Zakaria et al. (2021)\n\n"
-        "BSD3523 ML Group Project | EcoGov Analytics (Aiman, Mimi, Aqiel, Ajwad, Kezya)"
+        "Source: Zakaria (2017); Zakaria et al. (2021)\n\n"
+        "BSD3523 ML Project | EcoGov Analytics (Aiman, Mimi, Aqiel, Ajwad, Kezya)"
     )
 
 # ---------------------------------------------------------
-# 5. 57-Item Likert Questionnaire (4 Clean Tabs)
+# 5. Side-by-Side Laptop Dashboard (Left: Survey | Right: Live Results)
 # ---------------------------------------------------------
-st.subheader("1. SME Organizational Assessment Questionnaire (1–5 Likert Scale)")
-tabs = st.tabs([t[0] for t in TABS_CONFIG])
+left_panel, right_panel = st.columns([1.55, 1.0], gap="large")
 
 construct_means = {}
 
-for tab, (_, constructs) in zip(tabs, TABS_CONFIG):
-    with tab:
-        for code, title, item_codes in constructs:
-            with st.expander(f"{title} ({len(item_codes)} items)", expanded=True):
-                cols = st.columns(2)
-                for idx, item_code in enumerate(item_codes):
-                    q_text = QUESTIONS.get(item_code, item_code)
-                    q_display = q_text[0].upper() + q_text[1:] if q_text else item_code
-                    with cols[idx % 2]:
-                        st.select_slider(
-                            label=f"**{item_code}:** {q_display}",
-                            options=[1, 2, 3, 4, 5],
-                            format_func=lambda x: LIKERT_LABELS[x],
-                            key=item_code,
-                        )
-                # Auto-calculate construct mean (mirrors Chapter 7.1)
-                construct_means[code] = float(
-                    np.mean([st.session_state[c] for c in item_codes])
-                )
+with left_panel:
+    st.subheader("1. SME Assessment (57 Questions)")
+    tabs = st.tabs([t[0] for t in TABS_CONFIG])
+
+    for tab, (_, constructs) in zip(tabs, TABS_CONFIG):
+        with tab:
+            # Scrollable container keeps the laptop screen compact
+            with st.container(height=520, border=True):
+                for idx_c, (code, title, item_codes) in enumerate(constructs):
+                    with st.expander(f"{title} ({len(item_codes)} items)", expanded=(idx_c == 0)):
+                        for item_code in item_codes:
+                            q_text = QUESTIONS.get(item_code, item_code)
+                            q_display = q_text[0].upper() + q_text[1:] if q_text else item_code
+                            st.select_slider(
+                                label=f"**{item_code}:** {q_display}",
+                                options=[1, 2, 3, 4, 5],
+                                format_func=lambda x: LIKERT_LABELS[x],
+                                key=item_code,
+                            )
+                    construct_means[code] = float(
+                        np.mean([st.session_state[c] for c in item_codes])
+                    )
 
 # Build input DataFrame in exact training feature order
 input_df = pd.DataFrame(
@@ -168,31 +178,41 @@ input_df = pd.DataFrame(
     columns=FEATURE_ORDER,
 )
 
-# ---------------------------------------------------------
-# 6. Prediction Results & ESG Recommendations
-# ---------------------------------------------------------
-st.divider()
-st.subheader("2. Prediction Results & Actionable ESG Insights")
-
 pred_class = int(model.predict(input_df)[0])
 prob_high = float(model.predict_proba(input_df)[0, 1])
 
-res_col1, res_col2 = st.columns([1.2, 1.8])
+with right_panel:
+    st.subheader("2. Live Prediction & ESG Insights")
 
-with res_col1:
-    if pred_class == 1:
-        st.success("### Predicted Class: **High OP (1)**")
-    else:
-        st.warning("### Predicted Class: **Low / Moderate OP (0)**")
+    with st.container(border=True):
+        if pred_class == 1:
+            st.success("### Predicted: **High OP (1)**")
+        else:
+            st.warning("### Predicted: **Low / Moderate OP (0)**")
 
-    st.metric(
-        label="Probability of High Organizational Performance",
-        value=f"{prob_high * 100:.1f}%",
-        delta="Above 50% threshold" if prob_high >= 0.5 else "Below 50% threshold",
-    )
-    st.progress(min(max(prob_high, 0.0), 1.0))
+        st.metric(
+            label="Probability of High Performance",
+            value=f"{prob_high * 100:.1f}%",
+            delta="Above 50% threshold" if prob_high >= 0.5 else "Below 50% threshold",
+        )
+        st.progress(min(max(prob_high, 0.0), 1.0))
 
-with res_col2:
+    # Compact Domain Average Chart (4 ESG Domains)
+    domain_avgs = pd.DataFrame(
+        {
+            "Domain": ["HRM (S)", "EO (G)", "OI (G)", "MT (G)"],
+            "Mean Score": [
+                np.mean([construct_means[c] for c in ["HJD", "HSE", "HTR", "HPA", "HCO", "HCIS"]]),
+                np.mean([construct_means[c] for c in ["EINN", "EPRO", "ERT"]]),
+                np.mean([construct_means[c] for c in ["OIMI", "OIDI", "OICI"]]),
+                np.mean([construct_means[c] for c in ["MTM", "MTG"]]),
+            ],
+        }
+    ).set_index("Domain")
+
+    st.markdown("**Domain Profile (1–5 Scale):**")
+    st.bar_chart(domain_avgs, height=170)
+
     st.markdown("**Priority Improvement Areas (Top XGBoost Drivers):**")
     low_drivers = [
         (code, TOP_DRIVERS[code][0], TOP_DRIVERS[code][1], construct_means[code])
@@ -202,26 +222,19 @@ with res_col2:
     if low_drivers:
         low_drivers.sort(key=lambda x: x[3])
         for _, name, pillar, score in low_drivers[:3]:
-            st.markdown(
-                f"- **{name}** (*{pillar} Pillar*) averaged **{score:.2f}/5.00** — "
-                "strengthening this capability offers high predictive impact on SME performance."
-            )
+            st.markdown(f"- **{name}** (*{pillar}*): **{score:.2f}/5.00**")
     else:
-        st.markdown(
-            "All top five predictive drivers (**MTG, MTM, EPRO, OIDI, HSE**) average at or above "
-            "**3.50/5.00**. Maintain strong institutional networking, proactive strategy, and HR selection."
+        st.markdown("All top 5 drivers (**MTG, MTM, EPRO, OIDI, HSE**) are strong (≥ 3.50).")
+
+    with st.expander("View 14 Auto-Calculated Construct Scores"):
+        st.dataframe(
+            pd.DataFrame(
+                {
+                    "Construct": FEATURE_ORDER,
+                    "Mean": [round(construct_means[f], 2) for f in FEATURE_ORDER],
+                }
+            ),
+            use_container_width=True,
+            hide_index=True,
+            height=220,
         )
-
-    st.caption(
-        "*Note: Predictions reflect statistical associations from cross-sectional survey data "
-        "(N = 321 Malaysian manufacturing SMEs; Zakaria et al., 2021) and do not imply causality.*"
-    )
-
-with st.expander("View Auto-Calculated 14 Construct Mean Scores (Model Inputs)"):
-    summary_df = pd.DataFrame(
-        {
-            "Construct": FEATURE_ORDER,
-            "Auto-Calculated Mean (1.0–5.0)": [round(construct_means[f], 2) for f in FEATURE_ORDER],
-        }
-    )
-    st.dataframe(summary_df, use_container_width=True, hide_index=True)
