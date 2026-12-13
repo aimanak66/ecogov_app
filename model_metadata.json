@@ -1,0 +1,21 @@
+{
+  "classifier": "XGBoost",
+  "feature_order": [
+    "HJD",
+    "HSE",
+    "HTR",
+    "HPA",
+    "HCO",
+    "HCIS",
+    "EINN",
+    "EPRO",
+    "ERT",
+    "OIMI",
+    "OIDI",
+    "OICI",
+    "MTM",
+    "MTG"
+  ],
+  "input_range": "each topic score is a mean of 1-5 survey answers",
+  "output": "1 = High OP, 0 = Low/Moderate OP"
+}
